@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>會員註冊</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@0.24.0/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .register-container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 450px;
+        }
+
+        .register-title {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e1e1;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group input.error {
+            border-color: #e74c3c;
+        }
+
+        .form-group input.success {
+            border-color: #27ae60;
+        }
+
+        .field-error {
+            color: #e74c3c;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .error-message {
+            color: #e74c3c;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .success-message {
+            color: #27ae60;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .link-container {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .link-container a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .link-container a:hover {
+            text-decoration: underline;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .password-strength {
+            margin-top: 5px;
+            font-size: 12px;
+        }
+
+        .strength-weak {
+            color: #e74c3c;
+        }
+
+        .strength-medium {
+            color: #f39c12;
+        }
+
+        .strength-strong {
+            color: #27ae60;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="register-container">
+            <h2 class="register-title">會員註冊</h2>
+            <form @submit.prevent="register">
+                <div class="form-group">
+                    <label for="account">帳號 *</label>
+                    <input 
+                        type="text" 
+                        id="account" 
+                        v-model="form.account" 
+                        :class="getFieldClass('account')"
+                        @blur="validateField('account')"
+                        placeholder="請輸入帳號">
+                    <div v-if="fieldErrors.account" class="field-error">
+                        {{ fieldErrors.account }}
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">密碼 *</label>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        v-model="form.password" 
+                        :class="getFieldClass('password')"
+                        @input="checkPasswordStrength"
+                        @blur="validateField('password')"
+                        placeholder="請輸入密碼">
+                    <div v-if="passwordStrength" class="password-strength" :class="passwordStrength.class">
+                        密碼強度: {{ passwordStrength.text }}
+                    </div>
+                    <div v-if="fieldErrors.password" class="field-error">
+                        {{ fieldErrors.password }}
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="confirmPassword">確認密碼 *</label>
+                    <input 
+                        type="password" 
+                        id="confirmPassword" 
+                        v-model="form.confirmPassword" 
+                        :class="getFieldClass('confirmPassword')"
+                        @blur="validateField('confirmPassword')"
+                        placeholder="請再次輸入密碼">
+                    <div v-if="fieldErrors.confirmPassword" class="field-error">
+                        {{ fieldErrors.confirmPassword }}
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">電子信箱 *</label>
+                    <input 
+                        type="email" 
+                        id="email" 
+                        v-model="form.email" 
+                        :class="getFieldClass('email')"
+                        @blur="validateField('email')"
+                        placeholder="請輸入電子信箱">
+                    <div v-if="fieldErrors.email" class="field-error">
+                        {{ fieldErrors.email }}
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="phone">手機號碼 *</label>
+                    <input 
+                        type="tel" 
+                        id="phone" 
+                        v-model="form.phone" 
+                        :class="getFieldClass('phone')"
+                        @blur="validateField('phone')"
+                        placeholder="請輸入手機號碼">
+                    <div v-if="fieldErrors.phone" class="field-error">
+                        {{ fieldErrors.phone }}
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn" :disabled="loading || !isFormValid">
+                    <span v-if="loading" class="loading"></span>
+                    {{ loading ? '註冊中...' : '註冊' }}
+                </button>
+                
+                <div v-if="errorMessage" class="error-message">
+                    {{ errorMessage }}
+                </div>
+                
+                <div v-if="successMessage" class="success-message">
+                    {{ successMessage }}
+                </div>
+            </form>
+            
+            <div class="link-container">
+                <a href="/login">已有帳號？立即登入</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                form: {
+                    account: '',
+                    password: '',
+                    confirmPassword: '',
+                    email: '',
+                    phone: ''
+                },
+                fieldErrors: {
+                    account: '',
+                    password: '',
+                    confirmPassword: '',
+                    email: '',
+                    phone: ''
+                },
+                fieldValidated: {
+                    account: false,
+                    password: false,
+                    confirmPassword: false,
+                    email: false,
+                    phone: false
+                },
+                passwordStrength: null,
+                errorMessage: '',
+                successMessage: '',
+                loading: false
+            },
+            computed: {
+                isFormValid() {
+                    return Object.keys(this.form).every(key => {
+                        if (key === 'confirmPassword') return this.form.password === this.form.confirmPassword;
+                        return this.form[key].trim() !== '';
+                    }) && Object.keys(this.fieldErrors).every(key => this.fieldErrors[key] === '');
+                }
+            },
+            methods: {
+                async register() {
+                    this.resetMessages();
+                    
+                    // 驗證所有欄位
+                    this.validateAllFields();
+                    
+                    if (!this.isFormValid) {
+                        this.errorMessage = '請檢查所有欄位是否正確填寫';
+                        return;
+                    }
+                    
+                    this.loading = true;
+                    
+                    try {
+                        const { confirmPassword, ...userData } = this.form;
+                        const response = await axios.post('/api/register', userData);
+                        
+                        if (response.data.success) {
+                            this.successMessage = response.data.message + '，3秒後跳轉到登入頁面...';
+                            setTimeout(() => {
+                                window.location.href = '/login';
+                            }, 3000);
+                        } else {
+                            this.errorMessage = response.data.message;
+                        }
+                    } catch (error) {
+                        if (error.response && error.response.data) {
+                            this.errorMessage = error.response.data.message;
+                        } else {
+                            this.errorMessage = '註冊失敗，請稍後再試';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                
+                validateField(field) {
+                    this.fieldValidated[field] = true;
+                    this.fieldErrors[field] = '';
+                    
+                    const value = this.form[field].trim();
+                    
+                    switch(field) {
+                        case 'account':
+                            if (!value) {
+                                this.fieldErrors.account = '帳號不能為空';
+                            } else if (value.length < 3) {
+                                this.fieldErrors.account = '帳號至少需要3個字符';
+                            }
+                            break;
+                            
+                        case 'password':
+                            if (!value) {
+                                this.fieldErrors.password = '密碼不能為空';
+                            } else if (value.length < 6) {
+                                this.fieldErrors.password = '密碼至少需要6個字符';
+                            }
+                            // 重新驗證確認密碼
+                            if (this.fieldValidated.confirmPassword) {
+                                this.validateField('confirmPassword');
+                            }
+                            break;
+                            
+                        case 'confirmPassword':
+                            if (!value) {
+                                this.fieldErrors.confirmPassword = '請確認密碼';
+                            } else if (value !== this.form.password) {
+                                this.fieldErrors.confirmPassword = '兩次輸入的密碼不一致';
+                            }
+                            break;
+                            
+                        case 'email':
+                            if (!value) {
+                                this.fieldErrors.email = '電子郵箱不能為空';
+                            } else if (!this.isValidEmail(value)) {
+                                this.fieldErrors.email = '請輸入有效的電子郵箱';
+                            }
+                            break;
+                            
+                        case 'phone':
+                            if (!value) {
+                                this.fieldErrors.phone = '手機號碼不能為空';
+                            } else if (!this.isValidPhone(value)) {
+                                this.fieldErrors.phone = '請輸入有效的手機號碼';
+                            }
+                            break;
+                    }
+                },
+                
+                validateAllFields() {
+                    Object.keys(this.form).forEach(field => {
+                        this.validateField(field);
+                    });
+                },
+                
+                getFieldClass(field) {
+                    if (!this.fieldValidated[field]) return '';
+                    return this.fieldErrors[field] ? 'error' : 'success';
+                },
+                
+                checkPasswordStrength() {
+                    const password = this.form.password;
+                    if (!password) {
+                        this.passwordStrength = null;
+                        return;
+                    }
+                    
+                    let score = 0;
+                    if (password.length >= 8) score++;
+                    if (/[a-z]/.test(password)) score++;
+                    if (/[A-Z]/.test(password)) score++;
+                    if (/\d/.test(password)) score++;
+                    if (/[^a-zA-Z\d]/.test(password)) score++;
+                    
+                    if (score <= 2) {
+                        this.passwordStrength = { text: '弱', class: 'strength-weak' };
+                    } else if (score <= 4) {
+                        this.passwordStrength = { text: '中', class: 'strength-medium' };
+                    } else {
+                        this.passwordStrength = { text: '強', class: 'strength-strong' };
+                    }
+                },
+                
+                isValidEmail(email) {
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    return emailRegex.test(email);
+                },
+                
+                isValidPhone(phone) {
+                    const phoneRegex = /^09\d{8}$|^\d{2,3}-\d{7,8}$|^\d{10}$/;
+                    return phoneRegex.test(phone.replace(/\s/g, ''));
+                },
+                
+                resetMessages() {
+                    this.errorMessage = '';
+                    this.successMessage = '';
+                }
+            }
+        });
+    </script>
+</body>
+</html>

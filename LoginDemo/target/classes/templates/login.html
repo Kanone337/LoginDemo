@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登入系統</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@0.24.0/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .login-title {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e1e1;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group input.error {
+            border-color: #e74c3c;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .error-message {
+            color: #e74c3c;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .success-message {
+            color: #27ae60;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .link-container {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .link-container a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .link-container a:hover {
+            text-decoration: underline;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="login-container">
+            <h2 class="login-title">會員登入</h2>
+            <form @submit.prevent="login">
+                <div class="form-group">
+                    <label for="account">帳號</label>
+                    <input 
+                        type="text" 
+                        id="account" 
+                        v-model="form.account" 
+                        :class="{ error: errors.account }"
+                        placeholder="請輸入帳號">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">密碼</label>
+                    <input 
+                        type="password" 
+                        id="password" 
+                        v-model="form.password" 
+                        :class="{ error: errors.password }"
+                        placeholder="請輸入密碼">
+                </div>
+                
+                <button type="submit" class="btn" :disabled="loading">
+                    <span v-if="loading" class="loading"></span>
+                    {{ loading ? '登入中...' : '登入' }}
+                </button>
+                
+                <div v-if="errorMessage" class="error-message">
+                    {{ errorMessage }}
+                </div>
+                
+                <div v-if="successMessage" class="success-message">
+                    {{ successMessage }}
+                </div>
+            </form>
+            
+            <div class="link-container">
+                <a href="/register">還沒有帳號？立即註冊</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                form: {
+                    account: '',
+                    password: ''
+                },
+                errors: {
+                    account: false,
+                    password: false
+                },
+                errorMessage: '',
+                successMessage: '',
+                loading: false
+            },
+            methods: {
+                async login() {
+                    this.resetErrors();
+                    
+                    // 前端驗證
+                    if (!this.validateForm()) {
+                        return;
+                    }
+                    
+                    this.loading = true;
+                    
+                    try {
+                        const response = await axios.post('/api/login', this.form);
+                        
+                        if (response.data.success) {
+                            this.successMessage = response.data.message;
+                            setTimeout(() => {
+                                localStorage.setItem("account", this.form.account);
+                                window.location.href = '/dashboard';
+                            }, 1000);
+                        } else {
+                            this.errorMessage = response.data.message;
+                        }
+                    } catch (error) {
+                        if (error.response && error.response.data) {
+                            this.errorMessage = error.response.data.message;
+                        } else {
+                            this.errorMessage = '登入失敗，請稍後再試';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                
+                validateForm() {
+                    let isValid = true;
+                    
+                    if (!this.form.account.trim()) {
+                        this.errors.account = true;
+                        this.errorMessage = '請輸入帳號';
+                        isValid = false;
+                    }
+                    
+                    if (!this.form.password.trim()) {
+                        this.errors.password = true;
+                        this.errorMessage = '請輸入密碼';
+                        isValid = false;
+                    }
+                    
+                    return isValid;
+                },
+                
+                resetErrors() {
+                    this.errors = {
+                        account: false,
+                        password: false
+                    };
+                    this.errorMessage = '';
+                    this.successMessage = '';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
